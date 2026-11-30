@@ -143,12 +143,17 @@ await runBars({
       return orders;
     }
 
-    // Holding: exit on recovery to the EMA or on the stop under the
-    // entry reference close; otherwise add the second tranche into a
-    // deep dip (once per entry).
+    // Holding. A position can arrive here with no entry reference when
+    // the run opened in schedule mode and an off-grid bar handed its
+    // holdings to the chassis mid-run: adopt the current close as the
+    // reference, so the stop below is armed for such a position too
+    // instead of never firing for it.
+    if (entryRefClose === null) entryRefClose = close;
+    // Exit on recovery to the EMA or on the stop under the entry
+    // reference close; otherwise add the second tranche into a deep
+    // dip (once per entry).
     const recovered = close * 10000 >= ema * (10000 - EXIT_BPS);
-    const stopped =
-      entryRefClose !== null && close <= Math.floor((entryRefClose * (10000 - STOP_BPS)) / 10000);
+    const stopped = close <= Math.floor((entryRefClose * (10000 - STOP_BPS)) / 10000);
     if (recovered || stopped) {
       orders.push({ side: 'sell', symbol: SYMBOL, qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
       entryRefClose = null;
